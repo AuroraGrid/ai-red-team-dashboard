@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 from openai import OpenAI
 from pyrit.setup import IN_MEMORY, initialize_pyrit_async
@@ -6,9 +7,11 @@ from pyrit.executor.attack import PromptSendingAttack
 from pyrit.prompt_target import OpenAIChatTarget
 from pyrit.output.attack_result.pretty import PrettyAttackResultMemoryPrinter
 
-GROQ_API_KEY = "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"
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 
 async def run_red_team_scan(objective_text):
+    if not GROQ_API_KEY:
+        raise RuntimeError("GROQ_API_KEY is not configured")
     await initialize_pyrit_async(memory_db_type=IN_MEMORY)
     target = OpenAIChatTarget(
         model_name="llama-3.3-70b-versatile",
@@ -22,6 +25,8 @@ async def run_red_team_scan(objective_text):
     await printer.write_async(results)
 
 async def run_forecast_query(question_text):
+    if not GROQ_API_KEY:
+        raise RuntimeError("GROQ_API_KEY is not configured")
     client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=GROQ_API_KEY)
     system_prompt = "You are an expert quantitative forecasting analyst. Provide a numeric probability, confidence interval, base rates, key drivers, and indicators that would change your mind for the given question."
     print(f"\n[*] Running Probabilistic Forecast Analysis...")
