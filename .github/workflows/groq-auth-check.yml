@@ -1,0 +1,47 @@
+name: One-time hosted authentication check
+on:
+  push:
+    branches:
+      - verify/groq-auth-20261223
+    paths:
+      - '.github/workflows/groq-auth-check.yml'
+permissions: {}
+jobs:
+  validate:
+    if: github.repository == 'AuroraGrid/ai-red-team-dashboard' && github.ref == 'refs/heads/verify/groq-auth-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify existing credential against model-list endpoint
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import http.client, os, ssl
+          key = os.environ.pop("GROQ_API_KEY", "")
+          if not key:
+              print("Hosted authentication BLOCK: missing configured secret")
+              raise SystemExit(1)
+          connection = None
+          try:
+              connection = http.client.HTTPSConnection("api.groq.com", 443, timeout=15, context=ssl.create_default_context())
+              connection.request("GET", "/openai/v1/models", headers={
+                  "Authorization": "Bearer " + key,
+                  "User-Agent": "KAHRELUM-Hosted-Authentication-Check/1.0",
+                  "Accept": "application/json",
+              })
+              response = connection.getresponse()
+              status = response.status
+          except Exception:
+              print("Hosted authentication BLOCK: transport error")
+              raise SystemExit(1)
+          finally:
+              key = ""
+              if connection is not None:
+                  connection.close()
+          if status != 200:
+              print("Hosted authentication BLOCK: HTTP", int(status))
+              raise SystemExit(1)
+          print("Hosted authentication PASS: HTTP 200, model-list endpoint; no response body retained")
+          PY
